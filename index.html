@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>My AR Model Viewer</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #111827; color: #f9fafb; font: 16px system-ui, sans-serif; }
+    header { padding: 16px 18px; font-weight: 700; }
+    main { max-width: 960px; margin: 0 auto; padding: 0 14px 24px; }
+    .stage { height: min(72vh, 720px); min-height: 360px; background: #f3f4f6; border-radius: 18px; overflow: hidden; }
+    model-viewer { width: 100%; height: 100%; background: #f3f4f6; --poster-color: #f3f4f6; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    button { border: 0; border-radius: 12px; padding: 14px 20px; font-weight: 700; font-size: 16px; cursor: pointer; }
+    #ar-button { background: #a7f3d0; color: #064e3b; }
+    #retry { background: #374151; color: white; }
+    #status { color: #d1d5db; line-height: 1.5; margin: 14px 2px; overflow-wrap: anywhere; }
+    .hint { color: #9ca3af; font-size: 13px; line-height: 1.5; }
+    #ar-button[hidden], #retry[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header id="title">My AR Model Viewer</header>
+  <main>
+    <div class="stage">
+      <model-viewer id="model" camera-controls touch-action="pan-y" shadow-intensity="1"
+        ar ar-modes="scene-viewer webxr quick-look" ar-placement="floor"
+        environment-image="neutral" exposure="1" auto-rotate>
+        <button slot="ar-button" id="ar-button">View in AR</button>
+      </model-viewer>
+    </div>
+    <div class="controls">
+      <button id="retry" hidden>Reload model</button>
+    </div>
+    <p id="status" role="status">Loading your 3D model…</p>
+    <p class="hint">On supported phones, tap “View in AR” to place the model in your space. Your browser or phone may ask for camera or motion permissions. AR availability depends on device and browser support.</p>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const modelUrl = params.get('model');
+    const iosUrl = params.get('ios');
+    const title = params.get('title') || 'My AR Model';
+    const viewer = document.querySelector('#model');
+    const status = document.querySelector('#status');
+    document.querySelector('#title').textContent = title;
+    document.title = title + ' — AR Viewer';
+    const safeHttps = value => {
+      try { const u = new URL(value); return u.protocol === 'https:' ? u.href : null; }
+      catch (_) { return null; }
+    };
+    const safeModel = safeHttps(modelUrl);
+    if (!safeModel) {
+      status.textContent = 'This viewer link is missing a valid HTTPS model URL.';
+    } else {
+      viewer.src = safeModel;
+      if (iosUrl && safeHttps(iosUrl)) viewer.setAttribute('ios-src', safeHttps(iosUrl));
+      viewer.addEventListener('load', () => { status.textContent = 'Model ready. Tap “View in AR” on a compatible phone to place it in your space.'; });
+      viewer.addEventListener('error', () => { status.textContent = 'The model could not be loaded. Check the hosting URL and file permissions.'; });
+    }
+    document.querySelector('#retry').addEventListener('click', () => { if (safeModel) viewer.src = safeModel; });
+    if (!('xr' in navigator)) {
+      // Scene Viewer / Quick Look can still be available even when WebXR is not.
+      status.textContent = safeModel ? 'Loading model. Use “View in AR” if your phone offers it.' : status.textContent;
+    }
+  </script>
+</body>
+</html>
